@@ -61,6 +61,7 @@ postmaster.opts
 *.7z
 *.sql
 !drizzle/**/*.sql
+!scripts/sql/*.sql
 
 # Local tooling, browser state and temporary files
 .cache/

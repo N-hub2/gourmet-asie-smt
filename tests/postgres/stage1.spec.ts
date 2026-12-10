@@ -27,6 +27,11 @@ test.beforeAll(async ({ browser }) => {
   // before snapshots so migration replay cannot change their JS representation.
   drizzle(owner)
   runtime = postgres(process.env.PG_RUNTIME_URL!, { max: 1, onnotice: () => {} })
+  // Fail before writing fixtures if the separately approved Stage 2 migration
+  // has not been applied. This suite must not upgrade an existing database.
+  const [{ count: migrationCount }] = await owner`select count(*)::int as count from drizzle.__drizzle_migrations`
+  const [{ count: foreignKeyCount }] = await owner`select count(*)::int as count from pg_constraint where connamespace='public'::regnamespace and contype='f'`
+  if (migrationCount !== 2 || foreignKeyCount !== 15) throw new Error('Approved Stage 2 schema required before integration fixtures')
   const [count] = await owner`select count(*)::int as count from users`
   const tables = await owner`select tablename from pg_tables where schemaname='public' order by tablename`
   for (const { tablename } of tables) {
@@ -77,10 +82,11 @@ test('migration replay and twelve-table structure', async () => {
   await migrate(drizzle(owner), { migrationsFolder: './drizzle' })
   expect(await structure()).toBe(before)
   expect((await owner`select tablename from pg_tables where schemaname='public'`)).toHaveLength(12)
-  expect((await owner.unsafe('select * from drizzle.__drizzle_migrations'))).toHaveLength(1)
+  expect((await owner.unsafe('select * from drizzle.__drizzle_migrations'))).toHaveLength(2)
   const fk = await owner`select conname,pg_get_constraintdef(oid) as definition from pg_constraint where connamespace='public'::regnamespace and contype='f'`
-  expect(fk).toHaveLength(14)
-  expect(new Set(fk.map(x => x.conname)).size).toBe(14)
+  expect(fk).toHaveLength(15)
+  expect(new Set(fk.map(x => x.conname)).size).toBe(15)
+  expect(fk.some(x => x.conname === 'table_visits_closed_by_users_id_fk' && x.definition.includes('FOREIGN KEY (closed_by)'))).toBe(true)
   expect(fk.some(x => x.definition.includes('FOREIGN KEY (variant_id, product_id)') && x.definition.includes('REFERENCES product_variants(id, product_id)'))).toBe(true)
 })
 test('ADMIN browser login and authorised creation of WAITER', async () => {
