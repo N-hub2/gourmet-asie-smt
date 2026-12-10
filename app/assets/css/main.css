@@ -4,3 +4,135 @@ input, select { @apply w-full rounded border border-stone-400 bg-white p-3; }
 button { @apply rounded bg-emerald-800 px-4 py-3 text-white disabled:opacity-50; }
 label { @apply block space-y-1; }
 a { @apply text-emerald-800 underline; }
+
+.waiter-shell { max-width: 1200px; margin: auto; padding: 24px 20px 140px; line-height: 1.5; }
+.waiter-shell h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); font-weight: 750; letter-spacing: -.035em; }
+.waiter-shell h2 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
+.waiter-shell h3 { font-size: 1.05rem; font-weight: 700; }
+.waiter-shell button { min-height: 48px; font-weight: 650; cursor: pointer; }
+.waiter-shell button:disabled { cursor: not-allowed; }
+.waiter-shell :is(button, a, input, select):focus-visible { outline: 3px solid #0369a1; outline-offset: 4px; }
+.waiter-header { display: flex; justify-content: space-between; gap: 20px; align-items: start; margin-bottom: 20px; flex-wrap: wrap; }
+.waiter-header nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.eyebrow { color: #31634b; font-size: .75rem; text-transform: uppercase; letter-spacing: .14em; font-weight: 750; margin-bottom: 4px; }
+.muted { color: #57534e; font-size: .9rem; }
+.waiter-shell .secondary-button { background: white; color: #1c4532; border: 1px solid #b8c7bd; }
+.validation-note { font-size: .85rem; color: #57534e; margin-bottom: 16px; }
+.connection-strip { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid #ceddd2; background: #eff6f0; border-radius: 12px; padding: 14px 16px; margin-bottom: 24px; font-size: .85rem; }
+.connection-stale { border-color: #d6a34d; background: #fff8e8; color: #713f12; }
+.section-heading { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin: 20px 0 18px; flex-wrap: wrap; }
+.table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.waiter-shell .table-card { text-align: left; padding: 18px; color: #1c1917; background: white; border: 1px solid #d6d3d1; border-top: 5px solid; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 180px; box-shadow: 0 2px 4px #1c191706; }
+.waiter-shell .table-card:disabled { opacity: .65; }
+.table-card-top { display: flex; justify-content: space-between; gap: 10px; font-size: 1.25rem; }
+.table-card-top strong { overflow-wrap: anywhere; }
+.waiter-shell .table-free { border-top-color: #15803d; }
+.waiter-shell .table-occupied { border-top-color: #b91c1c; }
+.waiter-shell .table-review { border-top-color: #b45309; background: #fffbeb; }
+.table-free .status-label { color: #166534; }
+.table-occupied .status-label { color: #991b1b; }
+.table-review .status-label { color: #92400e; }
+.status-label { font-size: .9rem; font-weight: 700; }
+.table-note { font-size: .78rem; color: #57534e; font-weight: 400; }
+.table-total { font-size: 1.1rem; margin-top: auto; }
+.empty-state { padding: 32px 16px; border: 1px dashed #a8a29e; border-radius: 12px; text-align: center; }
+.alert-box, .notice-box, .pending-panel { padding: 18px; border-radius: 12px; margin: 18px 0; }
+.alert-box { background: #fff1f2; border: 1px solid #fda4af; color: #881337; }
+.notice-box { background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; }
+.pending-panel { border: 2px solid #b45309; background: #fffbeb; }
+.pending-panel p { margin: 10px 0; }
+.reconnect-link { display: inline-block; padding: 12px; }
+.order-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: 28px; align-items: start; }
+.catalog-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.catalog-filters label { font-size: .85rem; font-weight: 600; }
+.drink-list { display: grid; gap: 12px; }
+.drink-card { background: white; padding: 18px; border: 1px solid #e7e5e4; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.drink-card > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.drink-price { display: block; margin-top: 8px; }
+.quantity-control { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.waiter-shell .quantity-button { width: 44px; min-height: 44px; padding: 0; font-size: 1.4rem; background: #edf3ef; color: #14532d; border: 1px solid #a9c1b0; }
+.quantity-control output { min-width: 22px; text-align: center; font-weight: 700; }
+.cart-panel { padding: 20px; background: white; border: 1px solid #d6d3d1; border-radius: 14px; }
+.cart-panel .section-heading { margin-top: 0; }
+.cart-lines li { display: flex; gap: 12px; justify-content: space-between; border-bottom: 1px solid #e7e5e4; padding: 14px 0; font-size: .9rem; }
+.cart-lines li > div { min-width: 0; overflow-wrap: anywhere; }
+.cart-line-right { text-align: right; flex-shrink: 0; }
+.waiter-shell .text-button { display: block; padding: 8px 0; background: transparent; color: #9f1239; text-decoration: underline; margin-left: auto; font-size: .85rem; }
+.cart-total { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 0 12px; font-weight: 700; }
+.cart-total strong { font-size: 1.35rem; white-space: nowrap; }
+.price-change { color: #92400e; background: #fffbeb; padding: 8px; border-radius: 6px; margin: 8px 0; }
+.review-explanation { padding: 24px; border: 1px solid #d6d3d1; border-radius: 12px; background: #fff; }
+.review-explanation p { margin: 16px 0; }
+.order-action-bar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px max(20px, calc((100vw - 1160px) / 2)); padding-bottom: calc(16px + env(safe-area-inset-bottom)); background: #fafaf9f5; border-top: 1px solid #d6d3d1; box-shadow: 0 -4px 16px #1c191708; }
+.order-action-bar div { display: flex; flex-direction: column; white-space: nowrap; }
+.order-action-bar strong { font-size: 1.25rem; }
+.order-action-bar button { max-width: 70%; }
+.receipt-panel { max-width: 680px; background: white; border: 1px solid #a9c1b0; border-radius: 16px; padding: 28px; margin: 24px 0; }
+.receipt-icon { background: #dcfce7; color: #166534; border-radius: 50%; display: grid; place-items: center; width: 52px; height: 52px; font-size: 1.5rem; margin-bottom: 16px; }
+.receipt-id { font-size: .8rem; overflow-wrap: anywhere; margin: 16px 0; }
+.receipt-lines li { display: flex; gap: 12px; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #e7e5e4; }
+@media (max-width: 760px) {
+  .waiter-shell { padding: 20px 16px 140px; }
+  .order-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .table-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .waiter-shell .table-card { padding: 14px; }
+  .catalog-filters { grid-template-columns: minmax(0, 1fr); }
+  .connection-strip { align-items: start; }
+  .connection-strip button { padding: 10px; font-size: .8rem; }
+  .drink-card { padding: 14px; }
+  .quantity-control { gap: 4px; }
+  .receipt-panel { padding: 20px; }
+}
+
+/* Focus and touch targets for the waiter confirmation flow. */
+.text-button { min-width: 44px; min-height: 44px; }
+.table-inactive { border-color: #64748b; background: #f1f5f9; color: #334155; }
+.price-summary { scroll-margin-top: 1rem; margin-bottom: 1rem; }
+.price-summary label { display: flex; align-items: center; gap: .75rem; min-height: 44px; }
+.price-summary input { width: 24px; height: 24px; flex: 0 0 auto; }
+.price-summary:focus, .ordering-section h2:focus { outline: 3px solid #2563eb; outline-offset: 5px; }
+
+/* Central order dashboard (ADMIN). Status is always text + symbol, never colour alone. */
+.admin-orders { padding-bottom: 48px; }
+.admin-orders ul, .admin-orders ol { list-style: none; padding: 0; margin: 0; }
+.admin-orders .admin-table { min-height: 0; cursor: default; }
+.admin-orders .table-selected { outline: 3px solid #0369a1; outline-offset: 2px; }
+.table-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.admin-orders .table-actions button { min-height: 44px; padding: 8px 10px; font-size: .85rem; }
+.review-badge { background: #fffbeb; border: 1px solid #d6a34d; color: #713f12; border-radius: 999px; padding: 6px 12px; font-size: .85rem; font-weight: 700; }
+.admin-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 440px); gap: 28px; align-items: start; margin-top: 28px; }
+.filter-note { align-self: end; }
+.admin-orders .filter-note .text-button { display: inline; margin: 0; }
+.order-list { display: grid; gap: 10px; margin: 16px 0; }
+.admin-orders .order-row { width: 100%; text-align: left; background: white; color: #1c1917; border: 1px solid #d6d3d1; border-left: 6px solid #78716c; border-radius: 12px; padding: 14px 16px; display: grid; gap: 6px; }
+.admin-orders .order-row.order-selected { outline: 3px solid #0369a1; outline-offset: 2px; background: #f0f9ff; }
+.order-row-main, .order-row-meta { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.order-row-main strong { overflow-wrap: anywhere; }
+.order-row-meta { font-size: .85rem; color: #44403c; font-weight: 400; }
+.order-row-meta strong { font-size: 1rem; color: #1c1917; white-space: nowrap; }
+.order-status { font-weight: 700; font-size: .9rem; }
+.admin-orders .status-submitted { border-left-color: #b45309; }
+.admin-orders .status-preparing { border-left-color: #1d4ed8; }
+.admin-orders .status-ready { border-left-color: #15803d; }
+.admin-orders .status-served { border-left-color: #57534e; }
+.admin-orders .status-cancelled { border-left-color: #9f1239; }
+.admin-orders .status-draft { border-left-style: dashed; }
+.order-detail { background: white; border: 1px solid #d6d3d1; border-radius: 14px; padding: 20px; scroll-margin-top: 1rem; }
+.order-detail .section-heading { margin-top: 0; }
+.order-detail h2:focus, .admin-orders .pending-panel:focus { outline: 3px solid #2563eb; outline-offset: 5px; }
+.order-detail h3 { margin-top: 18px; }
+.order-detail p.order-status { border-left: 6px solid #78716c; padding-left: 10px; font-size: 1.05rem; }
+.history-list li { padding: 10px 0; border-bottom: 1px solid #e7e5e4; font-size: .9rem; }
+.history-reason { display: block; overflow-wrap: anywhere; color: #44403c; }
+.detail-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.admin-orders .danger-button { background: #9f1239; color: white; }
+.cancel-panel { margin-top: 18px; padding: 16px; border: 2px solid #9f1239; border-radius: 12px; background: #fff1f2; }
+.cancel-panel textarea { width: 100%; border: 1px solid #a8a29e; border-radius: 6px; background: white; padding: 12px; }
+.cancel-panel p { margin: 8px 0; }
+@media (max-width: 900px) { .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+
+/* Dining-room zones, shared by the waiter and admin table lists. */
+.zone-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.waiter-shell .zone-filter button { min-height: 44px; padding: 8px 14px; font-size: .9rem; }
+.waiter-shell .zone-filter button[aria-pressed="true"] { background: #1c4532; color: white; border-color: #1c4532; }
+.zone-title { margin: 18px 0 10px; font-size: 1.05rem; font-weight: 700; }
