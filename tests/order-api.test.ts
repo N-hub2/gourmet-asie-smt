@@ -69,9 +69,9 @@ beforeAll(async () => {
 afterAll(async () => { await new Promise<void>(resolve => server.close(() => resolve())); await pg.close() })
 
 describe('Commandes via HTTP et PostgreSQL embarqué isolé', () => {
-  it('applique et rejoue les deux migrations sans modifier les comptes', async () => {
+  it('applique et rejoue les trois migrations sans modifier les comptes', async () => {
     await migrate(db, { migrationsFolder: './drizzle' })
-    expect((await pg.query('select * from drizzle.__drizzle_migrations')).rows).toHaveLength(2)
+    expect((await pg.query('select * from drizzle.__drizzle_migrations')).rows).toHaveLength(3)
     expect(await db.select().from(schema.users)).toHaveLength(2)
     expect((await pg.query("select * from pg_tables where schemaname='public'")).rows).toHaveLength(12)
     const foreignKeys = await pg.query<{ conname: string; definition: string }>("select conname,pg_get_constraintdef(oid) as definition from pg_constraint where connamespace='public'::regnamespace and contype='f'")
@@ -127,6 +127,15 @@ describe('Commandes via HTTP et PostgreSQL embarqué isolé', () => {
     expect(await (await call(`/api/visits/${f.visit.id}`)).json()).toMatchObject({ totalCents: 246 })
     const open = await (await call('/api/visits')).json()
     expect(open.find((row: { id: string }) => row.id === f.visit.id)).toMatchObject({ tableId: f.table.id, totalCents: 246 })
+  })
+  it('enregistre et relit les notes des boissons, et laisse les autres lignes sans note', async () => {
+    const f = await fixture(), key = randomUUID(), notes = [{ text: 'Sans glaçons · Sirop menthe', quantity: 1 }]
+    const [other] = await db.insert(schema.productVariants).values({ productId: f.product.id, name: 'Autre volume', priceCents: 456 }).returning()
+    const body = { items: [{ ...f.body.items[0]!, notes }, { variantId: other!.id, quantity: 1, expectedPriceCents: 456 }] }
+    const { order } = await place({ ...f, body }, key)
+    const read = async () => Object.fromEntries((await (await call(`/api/orders/${order.id}`, 'GET', adminCookie)).json()).items.map((item: { variantId: string; notes: unknown }) => [item.variantId, item.notes]))
+    expect(await read()).toEqual({ [f.variant.id]: notes, [other!.id]: null })
+    expect((await place({ ...f, body }, key)).replayed).toBe(true)
   })
   it('rejoue une demande perdue sans dupliquer commande, historique ou audit', async () => {
     const f = await fixture(), key = randomUUID(), first = await place(f, key), second = await place(f, key)

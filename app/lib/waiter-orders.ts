@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { orderSubmissionSchema, identifierSchema, type OrderSubmission } from '#shared/validation/orders'
+import { orderSubmissionSchema, identifierSchema, orderNoteSchema, type OrderSubmission } from '#shared/validation/orders'
 
 export const PENDING_KEY = 'gourmet-asie:pending-order:v1'
-export const MAX_PENDING_BYTES = 12000
+export const MAX_PENDING_BYTES = 16000
 export const euro = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 const cents = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER)
 export const catalogSchema = z.array(z.object({ categoryId: identifierSchema, categoryName: z.string(), productId: identifierSchema, productName: z.string(), variantId: identifierSchema, variantName: z.string(), priceCents: cents.max(10000000) }))
@@ -11,7 +11,7 @@ export type CartLine = OrderSubmission['items'][number]
 export const overviewSchema = z.object({ serverNow: z.iso.datetime(), alertAfterSeconds: z.literal(120), tables: z.array(z.object({ tableId: identifierSchema, tableName: z.string(), active: z.boolean(), visitId: identifierSchema.nullable(), openedAt: z.iso.datetime().nullable(), effectiveOrderCount: cents, totalCents: cents, displayStatus: z.enum(['Libre', 'Occupée', 'À vérifier']), needsReview: z.boolean() })) })
 const pendingSchema = z.object({ version: z.literal(1), actorId: identifierSchema, tableId: identifierSchema, visitId: identifierSchema, key: identifierSchema, createdAt: z.iso.datetime(), payload: orderSubmissionSchema }).strict()
 export type PendingOrder = z.infer<typeof pendingSchema>
-const receiptSchema = z.object({ replayed: z.boolean(), order: z.object({ id: identifierSchema, visitId: identifierSchema, createdBy: identifierSchema, status: z.enum(['DRAFT', 'SUBMITTED', 'PREPARING', 'READY', 'SERVED', 'CANCELLED']), totalCents: cents, items: z.array(z.object({ id: identifierSchema, variantId: identifierSchema, productName: z.string(), variantName: z.string(), quantity: z.number().int().min(1).max(30), unitPriceCents: cents })) }) })
+const receiptSchema = z.object({ replayed: z.boolean(), order: z.object({ id: identifierSchema, visitId: identifierSchema, createdBy: identifierSchema, status: z.enum(['DRAFT', 'SUBMITTED', 'PREPARING', 'READY', 'SERVED', 'CANCELLED']), totalCents: cents, items: z.array(z.object({ id: identifierSchema, variantId: identifierSchema, productName: z.string(), variantName: z.string(), quantity: z.number().int().min(1).max(30), unitPriceCents: cents, notes: z.array(orderNoteSchema).nullish() })) }) })
 export type OrderReceipt = z.infer<typeof receiptSchema>['order']
 export interface PendingStorage { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void }
 export interface FlowLease { generation: number; signal: AbortSignal }
@@ -46,8 +46,10 @@ export function secureOrderId() {
 }
 export function changeCart(lines: CartLine[], drink: Drink, quantity: number): CartLine[] {
   if (!Number.isInteger(quantity) || quantity < 0 || quantity > 30) throw new Error('Choisissez une quantité de 1 à 30.')
-  const next = lines.filter(line => line.variantId !== drink.variantId)
-  if (quantity) next.push({ variantId: drink.variantId, quantity, expectedPriceCents: drink.priceCents })
+  // A line keeps its place when its quantity changes, so the order does not jump on screen.
+  const changed = { variantId: drink.variantId, quantity, expectedPriceCents: drink.priceCents }
+  const known = lines.some(line => line.variantId === drink.variantId)
+  const next = known ? lines.flatMap(line => line.variantId !== drink.variantId ? [line] : quantity ? [changed] : []) : quantity ? [...lines, changed] : [...lines]
   if (next.length > 30) throw new Error('Une commande peut contenir 30 lignes au maximum.')
   return next
 }
@@ -150,6 +152,7 @@ export class OrderAttempt {
       for (const item of reply.order.items) {
         const requested = record.payload.items.find(line => line.variantId === item.variantId)
         if (!requested || requested.quantity !== item.quantity || requested.expectedPriceCents !== item.unitPriceCents) throw new Error('Unconfirmed price or quantity')
+        if (JSON.stringify(requested.notes ?? []) !== JSON.stringify(item.notes ?? [])) throw new Error('Unconfirmed notes')
       }
       const total = reply.order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0)
       if (!Number.isSafeInteger(total) || total !== reply.order.totalCents) throw new Error('Inconsistent receipt')

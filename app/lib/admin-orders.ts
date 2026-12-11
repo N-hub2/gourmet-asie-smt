@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { cancellationReasonSchema, identifierSchema } from '#shared/validation/orders'
+import { cancellationReasonSchema, identifierSchema, orderNoteSchema } from '#shared/validation/orders'
 import { requestFailure } from './waiter-orders'
 
 export const orderStatuses = ['DRAFT', 'SUBMITTED', 'PREPARING', 'READY', 'SERVED', 'CANCELLED'] as const
@@ -33,7 +33,7 @@ export type AdminOrdersReply = z.infer<typeof adminOrdersPageSchema>
 export const orderDetailSchema = z.object({
   id: identifierSchema, visitId: identifierSchema, createdBy: identifierSchema, status, version: z.number().int().positive(),
   submittedAt: z.string().min(1).nullable(), createdAt: z.string().min(1), totalCents: cents,
-  items: z.array(z.object({ id: identifierSchema, productName: z.string(), variantName: z.string(), unitPriceCents: cents, quantity: z.number().int().min(1) })),
+  items: z.array(z.object({ id: identifierSchema, productName: z.string(), variantName: z.string(), unitPriceCents: cents, quantity: z.number().int().min(1), notes: z.array(orderNoteSchema).nullish() })),
   history: z.array(z.object({ id: identifierSchema, status, changedBy: identifierSchema, reason: z.string().nullable().optional(), createdAt: z.string().min(1) })),
 }).refine(value => value.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0) === value.totalCents, 'Total incohérent.')
 export type OrderDetail = z.infer<typeof orderDetailSchema>

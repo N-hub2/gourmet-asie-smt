@@ -103,7 +103,7 @@ export async function submitOrder<T extends PgQueryResultHKT>(db: PgDatabase<T, 
       const category = categoryRows.find(row => row.id === product.categoryId)!
       if (!variant.active || !product.active || !category.active) throw fail(409, 'Un produit sélectionné est indisponible.')
       if (variant.priceCents !== item.expectedPriceCents) throw createError({ statusCode: 409, message: 'Le prix a changé. Actualisez le menu et confirmez le nouveau prix.', data: { code: 'PRICE_CHANGED' } })
-      return { productId: product.id, variantId: variant.id, productName: product.name, variantName: variant.name, unitPriceCents: variant.priceCents, quantity: item.quantity }
+      return { productId: product.id, variantId: variant.id, productName: product.name, variantName: variant.name, unitPriceCents: variant.priceCents, quantity: item.quantity, notes: item.notes ?? null }
     })
     const [order] = await tx.insert(orders).values({ visitId, createdBy: actor.id, clientRequestId: key, requestHash }).returning({ id: orders.id })
     if (!order) throw fail(500, 'Création de la commande impossible.')
