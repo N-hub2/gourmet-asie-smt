@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { euro } from '../lib/waiter-orders'
+import { noteLabel } from '../lib/order-notes'
 import { orderTime, statusIcons, statusLabels, type OrderDetail } from '../lib/admin-orders'
 const props = defineProps<{ order: OrderDetail; tableName: string; canAct: boolean; working: boolean; nextLabel: string | null; cancellable: boolean; cancelOpen: boolean; cancelError: string }>()
 const emit = defineEmits<{ advance: []; openCancel: []; abandonCancel: []; confirmCancel: []; close: [] }>()
@@ -18,7 +19,7 @@ watch(() => props.cancelOpen, async open => { if (open) { await nextTick(); reas
     <p class="receipt-id">Référence : <code>{{ order.id }}</code></p>
     <p class="muted">Créée : {{ orderTime(order.createdAt) }}<template v-if="order.submittedAt"> · Envoyée : {{ orderTime(order.submittedAt) }}</template></p>
     <h3>Boissons</h3>
-    <ul class="receipt-lines"><li v-for="item in order.items" :key="item.id"><span>{{ item.quantity }} × {{ item.productName }} · {{ item.variantName }} <small class="muted">({{ euro(item.unitPriceCents) }} l’unité)</small></span><strong>{{ euro(item.unitPriceCents * item.quantity) }}</strong></li></ul>
+    <ul class="receipt-lines"><li v-for="item in order.items" :key="item.id"><span>{{ item.quantity }} × {{ item.productName }} · {{ item.variantName }} <small class="muted">({{ euro(item.unitPriceCents) }} l’unité)</small><small v-for="note in item.notes ?? []" :key="note.text" class="item-note">{{ noteLabel(note, item.quantity) }}</small></span><strong>{{ euro(item.unitPriceCents * item.quantity) }}</strong></li></ul>
     <p v-if="!order.items.length" class="muted">Aucune ligne enregistrée.</p>
     <p class="cart-total"><span>Montant historique de la commande</span><strong>{{ euro(order.totalCents) }}</strong></p>
     <p v-if="order.status === 'CANCELLED' || order.status === 'DRAFT'" class="muted">Cette commande ne compte pas dans le total de la table.</p>

@@ -15,6 +15,13 @@
       "when": 1793380553613,
       "tag": "0001_stage2_order_core",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796974200000,
+      "tag": "0002_order_item_notes",
+      "breakpoints": true
     }
   ]
 }

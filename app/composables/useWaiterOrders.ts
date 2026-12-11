@@ -1,10 +1,15 @@
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import type { StaffSession } from '../../shared/types/auth'
 import type { TableOverview } from '../../shared/types/management-read'
 import { OrderAttempt, StaffFlow, canonicalPayload, catalogSchema, changeCart, createPoller, overviewSchema, refreshCart, requestFailure, type FlowLease, type CartLine, type Drink, type PendingStorage } from '../lib/waiter-orders'
+import { pruneChildDrinks, type ChildDrink } from '../lib/order-recap'
+import { changeNote, linesWithNotes, pruneNotes, type DrinkNote } from '../lib/order-notes'
 
 export function useWaiterOrders(staff: StaffSession) {
   const tables = ref<TableOverview['tables']>([]), catalog = ref<Drink[]>([]), cart = ref<CartLine[]>([])
+  // Which child got which free drink, and how each drink is served. Always kept consistent with the cart.
+  const links = shallowRef<ChildDrink[]>([]), notes = shallowRef<DrinkNote[]>([])
+  watch(cart, lines => { links.value = pruneChildDrinks(links.value, lines); notes.value = pruneNotes(notes.value, lines, links.value) }, { flush: 'sync' })
   const selectedTable = ref<string | null>(null), visitId = ref<string | null>(null)
   const step = ref<'tables' | 'catalog' | 'review'>('tables')
   const online = ref(true), stale = ref(true), loadingTables = ref(true), loadingCatalog = ref(false)
@@ -90,6 +95,13 @@ export function useWaiterOrders(staff: StaffSession) {
     try { cart.value = changeCart(cart.value, drink, value); priceChanges.value = {}; error.value = ''; reviewValid.value = false }
     catch (e) { error.value = (e as Error).message }
   }
+  function acceptNotes(nextNotes: DrinkNote[], nextLinks: ChildDrink[]) {
+    if (locked.value) return
+    try { canonicalPayload(linesWithNotes(cart.value, nextNotes, nextLinks)); notes.value = nextNotes; links.value = nextLinks; error.value = '' }
+    catch { error.value = 'Cette note ne peut pas être ajoutée : trop de notes différentes sur cette commande.' }
+  }
+  const setNote = (next: DrinkNote, old?: DrinkNote) => acceptNotes(changeNote(notes.value, next, old), links.value)
+  const setChildNote = (link: ChildDrink, text: string) => acceptNotes(notes.value, links.value.map(item => item === link ? { formula: link.formula, drink: link.drink, ...(text ? { note: text } : {}) } : item))
   function reprice() {
     const refreshed = refreshCart(cart.value, catalog.value)
     unavailable.value = refreshed.filter(line => !line.available).map(line => line.variantId)
@@ -104,7 +116,7 @@ export function useWaiterOrders(staff: StaffSession) {
     try {
       await authenticate(lease); await loadCatalog(lease); check(lease); reprice()
       if (unavailable.value.length) { error.value = 'Une boisson est indisponible. Retirez-la du panier avant de continuer.'; return }
-      canonicalPayload(cart.value); reviewValid.value = true; step.value = 'review'; reviewRevision.value++
+      canonicalPayload(linesWithNotes(cart.value, notes.value, links.value)); reviewValid.value = true; step.value = 'review'; reviewRevision.value++
     } catch (e) { if (flow.current(lease)) failed(e, 'Le catalogue ne peut pas être vérifié. Aucun envoi effectué.') }
     finally { flow.finish(lease) }
   }
@@ -121,7 +133,7 @@ export function useWaiterOrders(staff: StaffSession) {
     error.value = ''; receiptVisible.value = false
     try {
       await authenticate(lease)
-      if (!attempt.pending) attempt.prepare(selectedTable.value!, visitId.value!, cart.value)
+      if (!attempt.pending) attempt.prepare(selectedTable.value!, visitId.value!, linesWithNotes(cart.value, notes.value, links.value))
       const outcome = await attempt.send(async record => {
         let reply: unknown
         try {
@@ -182,7 +194,8 @@ export function useWaiterOrders(staff: StaffSession) {
     attempt.restore()
     if (attempt.pending) {
       selectedTable.value = attempt.pending.tableId; visitId.value = attempt.pending.visitId
-      cart.value = attempt.pending.payload.items.map(line => ({ ...line })); step.value = 'review'
+      cart.value = attempt.pending.payload.items.map(({ variantId, quantity, expectedPriceCents }) => ({ variantId, quantity, expectedPriceCents }))
+      notes.value = attempt.pending.payload.items.flatMap(line => (line.notes ?? []).map(note => ({ variantId: line.variantId, ...note }))); step.value = 'review'
     }
     connectivity()
     window.addEventListener('online', connectivity); window.addEventListener('offline', connectivity)
@@ -194,5 +207,5 @@ export function useWaiterOrders(staff: StaffSession) {
     window.removeEventListener('online', connectivity); window.removeEventListener('offline', connectivity)
     document.removeEventListener('visibilitychange', connectivity)
   })
-  return { tables, catalog, cart, step, table, visitId, attempt, receipt, receiptDisplayed, online, stale, loadingTables, loadingCatalog, busy, sending, loggingOut, logout, error, notice, lastValidAt, priceChanges, unavailable, sessionExpired, authIssue, recheckAuthorization, canAct, locked, reviewValid, reviewRevision, priceAcknowledged, totalCents, selectTable, quantity, remove, review, send, backToTables, edit: () => { if (!locked.value) step.value = 'catalog' }, refresh: () => poller.refresh() }
+  return { tables, catalog, cart, links, notes, setNote, setChildNote, step, table, visitId, attempt, receipt, receiptDisplayed, online, stale, loadingTables, loadingCatalog, busy, sending, loggingOut, logout, error, notice, lastValidAt, priceChanges, unavailable, sessionExpired, authIssue, recheckAuthorization, canAct, locked, reviewValid, reviewRevision, priceAcknowledged, totalCents, selectTable, quantity, remove, review, send, backToTables, edit: () => { if (!locked.value) step.value = 'catalog' }, refresh: () => poller.refresh() }
 }

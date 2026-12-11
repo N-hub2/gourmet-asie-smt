@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { TableOverview } from '../../shared/types/management-read'
+import type { Drink } from '../../app/lib/waiter-orders'
 const PENDING_KEY = 'gourmet-asie:pending-order:v1'
 
 const uid = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, '0')}`
-async function setup(page: Page, options: { race?: boolean; priceChange?: boolean; timeout?: boolean; conflict?: boolean } = {}) {
-  const state = { actorId: uid(1), meStatus: 200, price: 123, overviewCalls: 0, openCalls: 0, logoutCalls: 0, holdLogout: false, holdOrder: false, postStatus: 0, loggedOut: false, releaseLogout: () => {}, releaseOrder: () => {}, posts: [] as Array<{ key: string; body: { items: Array<{ variantId: string; quantity: number; expectedPriceCents: number }> }; path: string }>, opened: false }
+async function setup(page: Page, options: { race?: boolean; priceChange?: boolean; timeout?: boolean; conflict?: boolean; catalog?: Drink[] } = {}) {
+  const state = { actorId: uid(1), meStatus: 200, price: 123, overviewCalls: 0, openCalls: 0, logoutCalls: 0, holdLogout: false, holdOrder: false, postStatus: 0, loggedOut: false, releaseLogout: () => {}, releaseOrder: () => {}, posts: [] as Array<{ key: string; body: { items: Array<{ variantId: string; quantity: number; expectedPriceCents: number; notes?: Array<{ text: string; quantity: number }> }> }; path: string }>, opened: false }
   const rows: TableOverview['tables'] = [
     { tableId: uid(2), tableName: 'Table 1', active: true, visitId: null, openedAt: null, effectiveOrderCount: 0, totalCents: 0, displayStatus: 'Libre', needsReview: false },
     { tableId: uid(3), tableName: 'Table 2', active: true, visitId: uid(30), openedAt: new Date().toISOString(), effectiveOrderCount: 1, totalCents: 123, displayStatus: 'Occupée', needsReview: false },
@@ -26,7 +27,7 @@ async function setup(page: Page, options: { race?: boolean; priceChange?: boolea
       state.overviewCalls++
       return json({ serverNow: new Date().toISOString(), alertAfterSeconds: 120, tables: rows.map(t => t.tableId === uid(2) && state.opened ? { ...t, visitId: uid(20), displayStatus: 'Occupée' } : t) })
     }
-    if (path === '/api/catalog') return json([{ categoryId: uid(6), categoryName: 'Catégorie fictive', productId: uid(7), productName: 'Boisson de test', variantId: uid(8), variantName: 'Volume de test', priceCents: state.price }])
+    if (path === '/api/catalog') return json(options.catalog ?? [{ categoryId: uid(6), categoryName: 'Catégorie fictive', productId: uid(7), productName: 'Boisson de test', variantId: uid(8), variantName: 'Volume de test', priceCents: state.price }])
     if (path === `/api/tables/${uid(2)}/visits`) {
       state.openCalls++; state.opened = true
       return options.race ? json({ statusCode: 409, message: 'Cette table possède déjà une visite ouverte.' }, 409) : json({ id: uid(20) })
@@ -63,6 +64,7 @@ async function chooseAndReview(page: Page, tableName = 'Table 2 — Occupée') {
   await page.getByRole('button', { name: 'Ajouter une unité : Boisson de test, Volume de test', exact: true }).click()
   await page.getByRole('button', { name: 'Vérifier la commande', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Vérifier avant l’envoi' })).toBeVisible()
+  await expect(page.locator('.ordering-section .eyebrow').first()).toBeInViewport()
 }
 
 test('mobile tables, inactive state, cart, confirmation and server receipt', async ({ page }, testInfo) => {
@@ -341,3 +343,172 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByText('Le prix a changé. Vérifiez les nouveaux prix avant de confirmer à nouveau.', { exact: true })).toHaveCount(0)
   })
 }
+
+test('cash-register tabs and keys: order, choices, quantities and search on a narrow phone', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const drink = (n: number, category: number, categoryName: string, productName: string, variantName: string, priceCents: number): Drink => ({ categoryId: uid(category), categoryName, productId: uid(n), productName, variantId: uid(n + 100), variantName, priceCents })
+  const state = await setup(page, { catalog: [
+    drink(50, 60, 'Bières', 'Leffe', '25 cl', 490),
+    drink(51, 61, 'Boissons', 'Coca-Cola', '33 cl', 420), drink(52, 61, 'Boissons', 'Coca-Cola Zero', '33 cl', 420), drink(53, 61, 'Boissons', 'Perrier', '33 cl', 420),
+    ...['Vins', 'Apéritifs', 'Digestifs', 'Boissons chaudes', 'Menu enfant (boisson incluse)'].map((name, i) => drink(54 + i, 62 + i, name, `Essai ${i}`, 'x', 0)),
+  ] })
+  await page.getByRole('button', { name: 'Table 2 — Occupée', exact: true }).click()
+  const tabs = page.getByRole('group', { name: 'Catégories' }).getByRole('button')
+  await expect(tabs).toHaveText(['Boissons', 'Vins', 'Apéritifs', 'Digestifs', 'Boissons chaudes', 'Bières', 'Boisson enfant', '🔍'])
+  await expect(tabs.first()).toHaveAttribute('aria-pressed', 'true')
+
+  const perrier = page.getByRole('button', { name: 'Ajouter une unité : Perrier, 33 cl', exact: true })
+  await perrier.click(); await perrier.click()
+  await page.getByRole('button', { name: 'Retirer une unité : Perrier, 33 cl', exact: true }).click()
+  await expect(page.getByLabel('Quantité : Perrier, 33 cl', { exact: true })).toHaveText('1')
+
+  await page.getByRole('button', { name: /^Coca, Light ou Zero/ }).click()
+  const choices = page.getByRole('dialog', { name: 'Coca, Light ou Zero' })
+  await page.screenshot({ path: testInfo.outputPath('order-choices.png') })
+  await choices.getByRole('button', { name: 'Ajouter une unité : Coca-Cola Zero, 33 cl', exact: true }).click()
+  await expect(choices).toBeHidden()
+  await page.getByRole('button', { name: 'Augmenter : Coca-Cola Zero, 33 cl', exact: true }).click()
+  await expect(page.getByLabel('Quantité : Coca-Cola Zero, 33 cl', { exact: true })).toHaveText('2')
+  // Everything fits in one screen, without scrolling the page.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight)).toBe(true)
+  await expect(page.getByRole('button', { name: 'Vérifier la commande', exact: true })).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: testInfo.outputPath('order-screen.png') })
+
+  await tabs.filter({ hasText: 'Bières' }).click()
+  await expect(perrier).toHaveCount(0)
+  await page.getByRole('button', { name: 'Rechercher', exact: true }).click()
+  await page.getByLabel('Rechercher une boisson').fill('cola')
+  await expect(page.getByRole('button', { name: /^Ajouter une unité : Coca-Cola/ })).toHaveCount(2)
+  await tabs.filter({ hasText: 'Bières' }).click()
+  await page.getByRole('button', { name: 'Ajouter une unité : Leffe, 25 cl', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Vérifier la commande', exact: true }).click()
+  await page.getByRole('button', { name: 'Envoyer la commande', exact: true }).click()
+  await expect.poll(() => state.posts.length).toBe(1)
+  expect(state.posts[0]!.body.items.map(item => [item.variantId, item.quantity]).sort()).toEqual([[uid(150), 1], [uid(152), 2], [uid(153), 1]])
+})
+
+test('formulas come first, and a child formula asks for its free drink', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const drink = (n: number, category: number, categoryName: string, productName: string, variantName: string, priceCents: number): Drink => ({ categoryId: uid(category), categoryName, productId: uid(n), productName, variantId: uid(n + 100), variantName, priceCents })
+  const state = await setup(page, { catalog: [
+    drink(50, 60, 'Boissons', 'Sprite', '25 cl', 420),
+    drink(51, 61, 'Menu', 'Adulte M', 'Midi', 1690),
+    drink(52, 61, 'Menu', 'E -1,20 M', 'Midi', 590),
+    drink(53, 62, 'Menu enfant (boisson incluse)', 'Capri-Sun (menu enfant)', 'Inclus · tous les enfants', 0),
+    drink(54, 62, 'Menu enfant (boisson incluse)', 'Fanta (menu enfant)', 'Inclus · enfant de 1 m 21 à 1 m 40', 0),
+  ] })
+  await page.getByRole('button', { name: 'Table 2 — Occupée', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const dialog = page.getByRole('dialog', { name: 'Boisson de l’enfant — E -1,20 M' })
+  await page.getByRole('button', { name: 'Ajouter une unité : Adulte M, Midi', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  const child = page.getByRole('button', { name: 'Ajouter une unité : E -1,20 M, Midi', exact: true })
+  await child.click()
+  await expect(dialog.getByRole('button', { name: /^Ajouter une unité/ })).toHaveCount(1)
+  await page.screenshot({ path: testInfo.outputPath('child-drink.png') })
+  await dialog.getByRole('button', { name: /Capri-Sun/ }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.line-child')).toHaveText(/Enfant 1 :\s*Capri-Sun\s*Gratuit/)
+  await child.click()
+  await dialog.getByRole('button', { name: 'Sans boisson', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Vérifier la commande', exact: true }).click()
+  await page.getByRole('button', { name: 'Envoyer la commande', exact: true }).click()
+  await expect.poll(() => state.posts.length).toBe(1)
+  expect(state.posts[0]!.body.items.map(item => [item.variantId, item.quantity]).sort()).toEqual([[uid(151), 1], [uid(152), 2], [uid(153), 1]])
+})
+
+test('each child keeps its own drink, duplicates included, up to the customer recap', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const drink = (n: number, category: number, categoryName: string, productName: string, variantName: string, priceCents: number): Drink => ({ categoryId: uid(category), categoryName, productId: uid(n), productName, variantId: uid(n + 100), variantName, priceCents })
+  const state = await setup(page, { catalog: [
+    drink(51, 61, 'Menu', 'E -1,40 M', 'Midi', 1290), drink(52, 61, 'Menu', 'E -1,40 S', 'Soir et week-end', 1590),
+    drink(53, 62, 'Menu enfant (boisson incluse)', 'Ice Tea (menu enfant)', 'Inclus · enfant de 1 m 21 à 1 m 40', 0),
+    drink(54, 62, 'Menu enfant (boisson incluse)', 'Fanta (menu enfant)', 'Inclus · enfant de 1 m 21 à 1 m 40', 0),
+    drink(55, 63, 'Boissons', 'Sprite', '25 cl', 420),
+  ] })
+  await page.getByRole('button', { name: 'Table 2 — Occupée', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const child = async (name: string, choice: RegExp) => {
+    await page.getByRole('button', { name: `Ajouter une unité : ${name}`, exact: true }).click()
+    await dialog.getByRole('button', { name: choice }).click()
+    await expect(dialog).toBeHidden()
+  }
+  const midi = page.getByRole('list', { name: 'Boissons : E -1,40 M' }).getByRole('listitem'), soir = page.getByRole('list', { name: 'Boissons : E -1,40 S' }).getByRole('listitem')
+  await child('E -1,40 M, Midi', /Ice Tea/)
+  await child('E -1,40 S, Soir et week-end', /Ice Tea/)
+  await child('E -1,40 M, Midi', /Ice Tea/) // same drink again, after another menu
+  await child('E -1,40 M, Midi', /Fanta/)
+  await expect(midi).toHaveText([/Enfant 1 :\s*Ice Tea/, /Enfant 2 :\s*Ice Tea/, /Enfant 3 :\s*Fanta/])
+  await expect(soir).toHaveText([/Enfant 1 :\s*Ice Tea/])
+  // One child changes their mind; the other children keep their drinks.
+  await page.getByRole('button', { name: 'Retirer la boisson : E -1,40 M, enfant 1', exact: true }).click()
+  await expect(soir).toHaveText([/Ice Tea/])
+  await page.getByRole('button', { name: 'Choisir la boisson : E -1,40 M, enfant 3', exact: true }).click()
+  await dialog.getByRole('button', { name: /Fanta/ }).click()
+  await expect(midi).toHaveText([/Ice Tea/, /Fanta/, /Fanta/])
+  // A child leaves: the menu and its drink go together.
+  await page.getByRole('button', { name: 'Retirer une unité : E -1,40 M, Midi', exact: true }).click()
+  await expect(midi).toHaveText([/Ice Tea/, /Fanta/])
+  await page.getByRole('group', { name: 'Catégories' }).getByRole('button', { name: 'Boissons', exact: true }).click()
+  await page.getByRole('button', { name: 'Ajouter une unité : Sprite, 25 cl', exact: true }).click()
+  await expect(page.locator('.lines-title')).toHaveText([/Menus\s*3 boissons enfant\s*3/, /Boisson\s*1/])
+  await page.screenshot({ path: testInfo.outputPath('children.png') })
+  await page.getByRole('button', { name: 'Vérifier la commande', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'À confirmer avec le client' })).toBeVisible()
+  await expect(midi).toHaveText([/Ice Tea/, /Fanta/]); await expect(soir).toHaveText([/Ice Tea/])
+  await page.screenshot({ path: testInfo.outputPath('children-recap.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Envoyer la commande', exact: true }).click()
+  await expect.poll(() => state.posts.length).toBe(1)
+  expect(state.posts[0]!.body.items.map(item => [item.variantId, item.quantity]).sort()).toEqual([[uid(151), 2], [uid(152), 1], [uid(153), 2], [uid(154), 1], [uid(155), 1]])
+})
+
+test('each drink can carry ready-made and handwritten notes, up to the order sent', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const drink = (n: number, category: number, categoryName: string, productName: string, variantName: string, priceCents: number): Drink => ({ categoryId: uid(category), categoryName, productId: uid(n), productName, variantId: uid(n + 100), variantName, priceCents })
+  const state = await setup(page, { catalog: [
+    drink(51, 61, 'Menu', 'E -1,40 M', 'Midi', 1290),
+    drink(53, 62, 'Menu enfant (boisson incluse)', 'Ice Tea (menu enfant)', 'Inclus · enfant de 1 m 21 à 1 m 40', 0),
+    drink(55, 63, 'Boissons', 'Sprite', '25 cl', 420),
+  ] })
+  await page.getByRole('button', { name: 'Table 2 — Occupée', exact: true }).click()
+  await page.getByRole('button', { name: 'Ajouter une unité : E -1,40 M, Midi', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: /Ice Tea/ }).click()
+  await page.getByRole('group', { name: 'Catégories' }).getByRole('button', { name: 'Boissons', exact: true }).click()
+  const add = page.getByRole('button', { name: 'Ajouter une unité : Sprite, 25 cl', exact: true })
+  await add.click(); await add.click(); await add.click()
+  // Menus have no note; every drink does.
+  await expect(page.getByRole('button', { name: /^Note :/ })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Note : Sprite, 25 cl', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Une unité de moins' }).click()
+  await dialog.getByRole('button', { name: 'Avec glaçons', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Sans glaçons', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Avec glaçons', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await dialog.getByRole('button', { name: 'Sirop menthe', exact: true }).click()
+  await page.screenshot({ path: testInfo.outputPath('note-dialog.png') })
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await page.getByRole('button', { name: 'Note : Sprite, 25 cl', exact: true }).click()
+  await dialog.getByLabel('Autre note').fill('avec une paille')
+  await page.keyboard.press('Enter')
+  const notes = page.getByRole('list', { name: 'Notes : Sprite, 25 cl' }).getByRole('listitem')
+  await expect(notes).toHaveText([/2 × Sans glaçons · Sirop menthe/, /1 × avec une paille/])
+  await page.getByRole('button', { name: 'Note : Ice Tea, E -1,40 M, enfant 1', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Sans glaçons', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.locator('.line-child')).toHaveText(/Ice Tea\s*Gratuit\s*Sans glaçons/)
+  await page.screenshot({ path: testInfo.outputPath('notes.png') })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  // An existing note can be reopened and corrected.
+  await notes.nth(0).getByRole('button', { name: /^Modifier la note/ }).click()
+  await expect(dialog.getByRole('button', { name: 'Sirop menthe', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: 'Sirop menthe', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await page.getByRole('button', { name: 'Vérifier la commande', exact: true }).click()
+  await expect(notes).toHaveText([/2 × Sans glaçons/, /1 × avec une paille/])
+  await page.screenshot({ path: testInfo.outputPath('notes-recap.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Envoyer la commande', exact: true }).click()
+  await expect.poll(() => state.posts.length).toBe(1)
+  expect(Object.fromEntries(state.posts[0]!.body.items.map(item => [item.variantId, item.notes]))).toEqual({ [uid(151)]: undefined, [uid(153)]: [{ text: 'Sans glaçons', quantity: 1 }], [uid(155)]: [{ text: 'Sans glaçons', quantity: 2 }, { text: 'avec une paille', quantity: 1 }] })
+})

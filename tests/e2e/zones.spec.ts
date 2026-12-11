@@ -33,7 +33,7 @@ for (const role of ['WAITER', 'ADMIN'] as const) for (const width of [320, 1280]
   }
   await page.getByRole('button', { name: 'Zone B', exact: true }).click()
   await expect(names).toHaveText(['B1', 'B2', 'B3', 'B4', 'B5', 'B6'])
-  await expect(page.locator('.table-card').first()).toContainText('6 places max. · banquette et chaises')
+  await expect(page.locator('.table-card').first()).toContainText(role === 'ADMIN' ? '6 places max. · banquette et chaises' : '6 places')
   // An alert in a hidden zone stays visible.
   await expect(page.getByRole('button', { name: /^Zone D ?, 1 table\(s\) à vérifier$/ })).toContainText('⚠ 1')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

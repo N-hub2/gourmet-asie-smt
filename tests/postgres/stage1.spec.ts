@@ -31,7 +31,7 @@ test.beforeAll(async ({ browser }) => {
   // has not been applied. This suite must not upgrade an existing database.
   const [{ count: migrationCount }] = await owner`select count(*)::int as count from drizzle.__drizzle_migrations`
   const [{ count: foreignKeyCount }] = await owner`select count(*)::int as count from pg_constraint where connamespace='public'::regnamespace and contype='f'`
-  if (migrationCount !== 2 || foreignKeyCount !== 15) throw new Error('Approved Stage 2 schema required before integration fixtures')
+  if (migrationCount !== 3 || foreignKeyCount !== 15) throw new Error('Approved Stage 2 schema required before integration fixtures')
   const [count] = await owner`select count(*)::int as count from users`
   const tables = await owner`select tablename from pg_tables where schemaname='public' order by tablename`
   for (const { tablename } of tables) {
@@ -82,7 +82,7 @@ test('migration replay and twelve-table structure', async () => {
   await migrate(drizzle(owner), { migrationsFolder: './drizzle' })
   expect(await structure()).toBe(before)
   expect((await owner`select tablename from pg_tables where schemaname='public'`)).toHaveLength(12)
-  expect((await owner.unsafe('select * from drizzle.__drizzle_migrations'))).toHaveLength(2)
+  expect((await owner.unsafe('select * from drizzle.__drizzle_migrations'))).toHaveLength(3)
   const fk = await owner`select conname,pg_get_constraintdef(oid) as definition from pg_constraint where connamespace='public'::regnamespace and contype='f'`
   expect(fk).toHaveLength(15)
   expect(new Set(fk.map(x => x.conname)).size).toBe(15)

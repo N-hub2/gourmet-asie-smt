@@ -17,12 +17,18 @@ function price(category: string, product: string, variant: string) {
 describe('carte des boissons transcrite', () => {
   it('respecte les règles du catalogue', () => {
     expect(menuProblems(menuBoissons)).toEqual([])
-    expect(menuCounts(menuBoissons)).toEqual({ categories: 13, products: 144, variants: 179 })
+    expect(menuCounts(menuBoissons)).toEqual({ categories: 8, products: 154, variants: 192 })
   })
 
   // Rows whose printed price column is offset from the names on the photo:
   // matched strictly by order, then locked here.
   it.each([
+    ['Menu', 'Adulte M', 'Midi', 1690],
+    ['Menu', 'Adulte S', 'Soir et week-end', 2290],
+    ['Menu', 'E -1,40 M', 'Midi', 1290],
+    ['Menu', 'E -1,40 S', 'Soir et week-end', 1590],
+    ['Menu', 'E -1,20 M', 'Midi', 590],
+    ['Menu', 'E -1,20 S', 'Soir et week-end', 690],
     ['Apéritifs', 'Cocktail maison sans alcool', '14 cl', 400],
     ['Apéritifs', 'Cocktail maison avec alcool', '14 cl', 450],
     ['Apéritifs', 'Kir pétillant mûre', '14 cl', 450],
@@ -46,33 +52,33 @@ describe('carte des boissons transcrite', () => {
     ['Digestifs', 'Saké Mei Kwei Lu', '2 cl', 400],
     ['Digestifs', 'Cognac', '3 cl', 650],
     ['Digestifs', 'Irish coffee', '14 cl', 900],
-    ['Cafés et thés', 'Décaféiné', 'Format unique', 220],
-    ['Cafés et thés', 'Cappuccino', 'Format unique', 480],
-    ['Cafés et thés', 'Thé vert en feuilles', 'Format unique', 390],
-    ['Eaux et softs', 'Eau plate Saint-Amand', '1 L', 590],
-    ['Eaux et softs', 'Eau gazeuse Saint-Amand', '50 cl', 390],
-    ['Eaux et softs', 'Limonade', '25 cl', 350],
-    ['Eaux et softs', 'Perrier', '33 cl', 420],
-    ['Eaux et softs', 'Orangina', '25 cl', 420],
-    ['Eaux et softs', 'Capri-Sun', '25 cl', 300],
-    ['Eaux et softs', 'Diabolo menthe', '33 cl', 400],
-    ['Eaux et softs', 'Pepsi', 'Canette 33 cl', 420],
-    ['Eaux et softs', 'Sirop à l’eau violette', '33 cl', 320],
-    ['Cocktails avec alcool', 'Mojito', 'Format unique', 790],
-    ['Cocktails sans alcool', 'Mojito virgin', 'Format unique', 690],
-    ['Vins rouges', 'Saint-Émilion', '37,5 cl', 1990],
-    ['Vins rosés', 'Côtes-du-Rhône', '75 cl', 1690],
-    ['Vins rosés', 'Sancerre', '75 cl', 3090],
-    ['Vins blancs', 'Bourgogne aligoté', '75 cl', 2690],
-    ['Vins en pichet', 'Vin rosé en pichet', 'Verre', 390],
-    ['Champagne et saké', 'Champagne brut', 'Bouteille', 5200],
-    ['Champagne et saké', 'Saké', 'Bouteille 1 L', 4800],
+    ['Boissons chaudes', 'Décaféiné', 'Format unique', 220],
+    ['Boissons chaudes', 'Cappuccino', 'Format unique', 480],
+    ['Boissons chaudes', 'Thé vert en feuilles', 'Format unique', 390],
+    ['Boissons', 'Eau plate Saint-Amand', '1 L', 590],
+    ['Boissons', 'Eau gazeuse Saint-Amand', '50 cl', 390],
+    ['Boissons', 'Limonade', '25 cl', 350],
+    ['Boissons', 'Perrier', '33 cl', 420],
+    ['Boissons', 'Orangina', '25 cl', 420],
+    ['Boissons', 'Capri-Sun', '25 cl', 300],
+    ['Boissons', 'Diabolo menthe', '33 cl', 400],
+    ['Boissons', 'Pepsi', 'Canette 33 cl', 420],
+    ['Boissons', 'Sirop à l’eau violette', '33 cl', 320],
+    ['Apéritifs', 'Mojito', 'Format unique', 790],
+    ['Apéritifs', 'Mojito virgin', 'Format unique', 690],
+    ['Vins', 'Saint-Émilion rouge', '37,5 cl', 1990],
+    ['Vins', 'Côtes-du-Rhône rosé', '75 cl', 1690],
+    ['Vins', 'Sancerre rosé', '75 cl', 3090],
+    ['Vins', 'Bourgogne aligoté', '75 cl', 2690],
+    ['Vins', 'Vin rosé en pichet', 'Verre', 390],
+    ['Vins', 'Champagne brut', 'Bouteille', 5200],
+    ['Vins', 'Saké', 'Bouteille 1 L', 4800],
   ])('%s › %s › %s = %i centimes', (category, product, variant, cents) => {
     expect(price(category, product, variant)).toBe(cents)
   })
 
   it('n’invente pas de demi-bouteille absente de la carte', () => {
-    for (const [category, product] of [['Vins rosés', 'Côtes-du-Rhône'], ['Vins rosés', 'Cabernet d’Anjou'], ['Vins blancs', 'Bourgogne aligoté']] as const)
+    for (const [category, product] of [['Vins', 'Côtes-du-Rhône rosé'], ['Vins', 'Cabernet d’Anjou rosé'], ['Vins', 'Bourgogne aligoté']] as const)
       expect(() => price(category, product, '37,5 cl')).toThrow()
   })
 
@@ -95,14 +101,14 @@ describe('import de la carte (PGlite en mémoire)', () => {
     await expect(importMenu(db, menuBoissons, { expectedDatabase: 'autre_base', source: MENU_SOURCE })).rejects.toThrow('Base de données inattendue')
     expect(await db.select().from(schema.categories)).toHaveLength(0)
 
-    expect(await importMenu(db, menuBoissons, { expectedDatabase: database!, source: MENU_SOURCE })).toEqual({ categories: 13, products: 144, variants: 179 })
+    expect(await importMenu(db, menuBoissons, { expectedDatabase: database!, source: MENU_SOURCE })).toEqual({ categories: 8, products: 154, variants: 192 })
     const rows = await catalog(db)
-    expect(rows).toHaveLength(179)
+    expect(rows).toHaveLength(192)
     expect(rows.find(row => row.productName === 'Kir royal')).toMatchObject({ categoryName: 'Apéritifs', variantName: '10 cl', priceCents: 890 })
     expect(await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.action, 'IMPORT_MENU'))).toHaveLength(1)
 
     await expect(importMenu(db, menuBoissons, { expectedDatabase: database!, source: MENU_SOURCE })).rejects.toThrow('Catégories déjà présentes')
-    expect(await catalog(db)).toHaveLength(179)
+    expect(await catalog(db)).toHaveLength(192)
     expect(await db.select().from(schema.auditLogs)).toHaveLength(1)
   })
 })
