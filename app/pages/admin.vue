@@ -20,6 +20,7 @@ watch(resource, () => { parentId.value = ''; message.value = '' })
 <template>
   <main class="mx-auto max-w-3xl space-y-6 p-6">
     <NuxtLink to="/personnel">Retour à l’espace du personnel</NuxtLink>
+    <NuxtLink class="block" to="/admin/commandes">Tableau des commandes</NuxtLink>
     <PageTitle>Administration</PageTitle>
     <label><span>Gestion</span><select v-model="resource"><option value="categories">Catégories de boissons</option><option value="products">Produits</option><option value="variants">Variantes et tarifs</option><option value="tables">Tables du restaurant</option></select></label>
     <p v-if="error" role="alert">Chargement impossible.</p>

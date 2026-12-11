@@ -6,7 +6,8 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "#shared/*": ["./shared/*"] }
   },
   "include": ["scripts/**/*.ts", "tests/**/*.ts", "vitest.config.ts", "playwright*.config.ts", "drizzle.config.ts"]
 }
